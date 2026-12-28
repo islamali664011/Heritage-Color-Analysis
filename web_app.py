@@ -93,9 +93,10 @@ def draw_polygon_overlay(image, points, closed=False):
     return canvas
 
 
-def add_polygon_point(preview, points, _closed, evt: gr.SelectData):
-    if preview is None:
+def add_polygon_point(prepared, points, _closed, evt: gr.SelectData):
+    if prepared is None:
         raise gr.Error("ارفع الصورة أولًا.")
+    preview = prepared["enhanced_rgb"]
     index = evt.index
     if not isinstance(index, (tuple, list)) or len(index) != 2 or any(v is None for v in index):
         raise gr.Error("تعذر قراءة موضع النقرة. جرّب النقر داخل الصورة.")
@@ -107,22 +108,28 @@ def add_polygon_point(preview, points, _closed, evt: gr.SelectData):
     return draw_polygon_overlay(preview,updated), updated, False, f"تمت إضافة النقطة {len(updated)} · ({x}, {y})"
 
 
-def finish_polygon(preview, points):
+def finish_polygon(prepared, points):
     points = list(points or [])
+    if prepared is None:
+        raise gr.Error("ارفع الصورة أولًا.")
     if len(points) < 3:
         raise gr.Error("يجب تحديد ثلاث نقاط على الأقل لإغلاق المضلع.")
-    return draw_polygon_overlay(preview,points,True), True, f"تم إغلاق المضلع بنجاح · {len(points)} نقطة."
+    base = prepared["enhanced_rgb"]
+    return draw_polygon_overlay(base,points,True), True, f"تم إغلاق المضلع بنجاح · {len(points)} نقطة."
 
 
-def undo_polygon_point(preview, points):
+def undo_polygon_point(prepared, points):
     updated = list(points or [])[:-1]
     if not updated:
         raise gr.Error("لا توجد نقاط لحذفها.")
-    return draw_polygon_overlay(preview,updated), updated, False, f"تم حذف آخر نقطة · المتبقي {len(updated)} نقطة."
+    base = prepared["enhanced_rgb"]
+    return draw_polygon_overlay(base,updated), updated, False, f"تم حذف آخر نقطة · المتبقي {len(updated)} نقطة."
 
 
-def reset_polygon(preview):
-    return preview, [], False, "تمت إعادة ضبط التحديد."
+def reset_polygon(prepared):
+    if prepared is None:
+        return None, [], False, "ارفع صورة أولًا."
+    return prepared["enhanced_rgb"], [], False, "تمت إعادة ضبط التحديد."
 
 
 def run_web_analysis(*args):
@@ -228,10 +235,10 @@ with gr.Blocks(title="Heritage Color Studio") as demo:
                 points_state=gr.State([])
                 closed_state=gr.State(False)
                 upload.upload(prepare_uploaded_image,inputs=upload,outputs=[preview,prepared_state,points_state,closed_state,point_status])
-                preview.select(add_polygon_point,inputs=[preview,points_state,closed_state],outputs=[preview,points_state,closed_state,point_status],show_progress="hidden")
-                finish_btn.click(finish_polygon,inputs=[preview,points_state],outputs=[preview,closed_state,point_status],show_progress="hidden")
-                undo_btn.click(undo_polygon_point,inputs=[preview,points_state],outputs=[preview,points_state,closed_state,point_status],show_progress="hidden")
-                reset_btn.click(reset_polygon,inputs=preview,outputs=[preview,points_state,closed_state,point_status],show_progress="hidden")
+                preview.select(add_polygon_point,inputs=[prepared_state,points_state,closed_state],outputs=[preview,points_state,closed_state,point_status],show_progress="hidden")
+                finish_btn.click(finish_polygon,inputs=[prepared_state,points_state],outputs=[preview,closed_state,point_status],show_progress="hidden")
+                undo_btn.click(undo_polygon_point,inputs=[prepared_state,points_state],outputs=[preview,points_state,closed_state,point_status],show_progress="hidden")
+                reset_btn.click(reset_polygon,inputs=prepared_state,outputs=[preview,points_state,closed_state,point_status],show_progress="hidden")
                 slot_components.extend([upload,prepared_state,points_state,closed_state])
 
     with gr.Row():
