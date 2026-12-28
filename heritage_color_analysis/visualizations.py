@@ -745,7 +745,8 @@ def plot_spatial_distribution_board(rgb, foreground, lab, spatial, grid_df, titl
             fontsize=8.5, color="#44595F",
         )
     ax_zones.invert_yaxis()
-    ax_zones.spines[["top", "right", "left"]].set_visible(False)
+    for side in ("top", "right", "left"):
+        ax_zones.spines[side].set_visible(False)
     ax_zones.spines["bottom"].set_color("#D8D1C6")
     ax_zones.tick_params(axis="x", length=0)
 
