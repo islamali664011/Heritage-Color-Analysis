@@ -10,3 +10,5 @@ arabic-reshaper
 python-bidi
 ipympl
 ipython
+gradio>=6.5,<7
+pyngrok>=7.2
