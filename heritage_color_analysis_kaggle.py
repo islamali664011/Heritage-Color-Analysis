@@ -998,3 +998,364 @@ def plot_chroma_screen(rgb, foreground, lab, title, out):
     swatches = []
 
     foreground_pixels = rgb[foreground]
+    for selected in bins:
+        pixels = foreground_pixels[selected]
+        swatches.append(
+            np.median(pixels, axis=0).astype(int)
+            if len(pixels)
+            else np.array([180, 180, 180])
+        )
+
+    fig, (ax1, ax2) = plt.subplots(
+        1,
+        2,
+        figsize=(13, 5),
+        gridspec_kw={"width_ratios": [1.3, 1]},
+    )
+
+    im = ax1.imshow(masked, cmap="viridis")
+    ax1.axis("off")
+    ax1.set_title(ar("خريطة التشبع اللوني"))
+    fig.colorbar(
+        im,
+        ax=ax1,
+        fraction=0.046,
+        pad=0.04,
+        label=ar("قيمة التشبع الإدراكي"),
+    )
+
+    ax2.set_xlim(0, 1)
+    ax2.set_ylim(0, 1)
+    ax2.axis("off")
+
+    for i, (name, selected, color) in enumerate(zip(names, bins, swatches)):
+        y = 0.78 - i * 0.29
+        ax2.add_patch(Rectangle((0.05, y), 0.34, 0.19, color=rgb_to_hex(color)))
+        percentage = float(np.mean(selected) * 100)
+        ax2.text(0.45, y + 0.12, ar(name), va="center", fontsize=11)
+        ax2.text(0.45, y + 0.03, ar(f"{percentage:.1f} بالمئة"), va="center", fontsize=10)
+
+    fig.suptitle(
+        ar(title + " — مؤشرات فحص وليست إثباتًا للبهتان"),
+        fontsize=14,
+    )
+    save_figure(fig, out)
+
+
+# ============================================================
+# 20. عرض الصورة الأصلية مقابل الصورة ذات الألوان المجمعة
+# ============================================================
+
+def plot_original_and_quantized(rgb, color_map, title, out):
+    fig, axes = plt.subplots(1, 2, figsize=(13, 6))
+    axes[0].imshow(rgb)
+    axes[0].set_title(ar("الصورة الأصلية"))
+    axes[0].axis("off")
+
+    axes[1].imshow(color_map)
+    axes[1].set_title(ar("الصورة بعد تجميع الألوان"))
+    axes[1].axis("off")
+
+    fig.suptitle(ar(title), fontsize=14)
+    save_figure(fig, out)
+
+
+# ============================================================
+# 21. تحليل صورة واحدة وإنتاج الجداول والرسوم والتقرير
+# ============================================================
+
+def analyze_one(path, tag, output_dir):
+    output_dir = Path(output_dir)
+    output_dir.mkdir(parents=True, exist_ok=True)
+
+    original_rgb, enhanced_rgb, foreground, meta = read_image(path)
+
+    # استخراج الألوان من الأصلية، لا من النسخة المحسّنة.
+    palette, labels, centers_rgb, lab = extract_palette(original_rgb, foreground)
+
+    spatial, grid = get_spatial_data(labels, foreground, palette)
+    contrast = pairwise_contrast(palette)
+    dom = dominance(palette)
+
+    # إنشاء خريطة الألوان المجمعة مع إبقاء الخلفية كما هي.
+    color_map = original_rgb.copy()
+    for i, color in enumerate(centers_rgb):
+        color_map[labels == i] = np.clip(color, 0, 255).astype(np.uint8)
+
+    # حفظ الصور الأساسية.
+    Image.fromarray(original_rgb).save(output_dir / f"{tag}_الصورة_الأصلية.png")
+    Image.fromarray(enhanced_rgb).save(output_dir / f"{tag}_الصورة_المحسنة_مرة_واحدة.png")
+    Image.fromarray(color_map).save(output_dir / f"{tag}_خريطة_تصنيف_الألوان.png")
+    Image.fromarray((foreground * 255).astype(np.uint8)).save(
+        output_dir / f"{tag}_قناع_القطعة.png"
+    )
+
+    # الرسوم المعتمدة.
+    plot_original_and_quantized(
+        original_rgb,
+        color_map,
+        f"الصورة الأصلية وتجميع ألوانها — {tag}",
+        output_dir / f"{tag}_الأصل_وتجميع_الألوان.png",
+    )
+    plot_main_palette(
+        palette,
+        f"لوحة الألوان الرئيسية — {tag}",
+        output_dir / f"{tag}_لوحة_الألوان.png",
+    )
+    plot_color_properties(
+        palette,
+        f"خصائص كل لون — {tag}",
+        output_dir / f"{tag}_خصائص_الألوان.png",
+    )
+    plot_zone_palettes(
+        spatial,
+        palette,
+        f"توزيع الألوان حسب مناطق القطعة — {tag}",
+        output_dir / f"{tag}_توزيع_المناطق.png",
+    )
+    plot_spatial_grid(
+        grid,
+        f"الخريطة المكانية للألوان — {tag}",
+        output_dir / f"{tag}_الخريطة_المكانية.png",
+    )
+    plot_contrast(
+        palette,
+        contrast,
+        dom,
+        f"التباين والسيطرة اللونية — {tag}",
+        output_dir / f"{tag}_التباين_والسيطرة.png",
+    )
+    plot_background_contrast(
+        original_rgb,
+        foreground,
+        lab,
+        f"القطعة والخلفية — {tag}",
+        output_dir / f"{tag}_القطعة_والخلفية.png",
+    )
+    plot_chroma_screen(
+        original_rgb,
+        foreground,
+        lab,
+        f"فحص التشبع والبهتان — {tag}",
+        output_dir / f"{tag}_مؤشرات_البهتان.png",
+    )
+
+    # حفظ الجداول.
+    palette.to_csv(
+        output_dir / f"{tag}_بيانات_لوحة_الألوان.csv",
+        index=False,
+        encoding="utf-8-sig",
+    )
+    spatial.to_csv(
+        output_dir / f"{tag}_بيانات_التوزيع_المكاني.csv",
+        index=False,
+        encoding="utf-8-sig",
+    )
+    grid.to_csv(
+        output_dir / f"{tag}_بيانات_الشبكة_المكانية.csv",
+        index=False,
+        encoding="utf-8-sig",
+    )
+    contrast.to_csv(
+        output_dir / f"{tag}_بيانات_التباين.csv",
+        index=False,
+        encoding="utf-8-sig",
+    )
+
+    report = {
+        "البيانات_الوصفية": meta,
+        "عدد_الألوان_المستخرجة": int(len(palette)),
+        "لوحة_الألوان": palette.to_dict("records"),
+        "التوزيع_المكاني": spatial.to_dict("records"),
+        "الشبكة_المكانية": grid.to_dict("records"),
+        "التباين_اللوني": contrast.to_dict("records"),
+        "السيطرة_والتنوع": dom,
+        "فحص_التشبع": {
+            "نسبة_البكسلات_منخفضة_التشبع": float(
+                np.mean(
+                    np.hypot(lab[..., 1], lab[..., 2])[foreground]
+                    < LOW_CHROMA_LIMIT
+                ) * 100
+            ),
+            "حد_التشبع": LOW_CHROMA_LIMIT,
+            "تنبيه": (
+                "هذه مؤشرات لونية وصفية؛ الصورة الواحدة لا تثبت حدوث بهتان تاريخي "
+                "ولا تحدد نوع الصبغة الكيميائي."
+            ),
+        },
+    }
+
+    with open(output_dir / f"{tag}_تقرير_التحليل.json", "w", encoding="utf-8") as file:
+        json.dump(json_safe(report), file, ensure_ascii=False, indent=2, allow_nan=False)
+
+    return {
+        "rgb": original_rgb,
+        "enhanced_rgb": enhanced_rgb,
+        "foreground": foreground,
+        "lab": lab,
+        "palette": palette,
+        "labels": labels,
+        "centers_rgb": centers_rgb,
+        "spatial": spatial,
+        "grid": grid,
+        "contrast": contrast,
+        "dominance": dom,
+        "report": report,
+    }
+
+
+# ============================================================
+# 22. مقارنة باليت صورتين باستخدام المطابقة الهنغارية
+# ============================================================
+
+def compare_palettes(result_a, result_b, tag_a, tag_b, output_dir):
+    palette_a = result_a["palette"].reset_index(drop=True)
+    palette_b = result_b["palette"].reset_index(drop=True)
+
+    lab_a = palette_a[[
+        "الإضاءة_المدركة",
+        "المحور_أحمر_أخضر",
+        "المحور_أصفر_أزرق",
+    ]].to_numpy(dtype=float)
+    lab_b = palette_b[[
+        "الإضاءة_المدركة",
+        "المحور_أحمر_أخضر",
+        "المحور_أصفر_أزرق",
+    ]].to_numpy(dtype=float)
+
+    cost = np.zeros((len(lab_a), len(lab_b)), dtype=float)
+    for i in range(len(lab_a)):
+        for j in range(len(lab_b)):
+            cost[i, j] = float(deltaE_ciede2000(lab_a[i], lab_b[j]))
+
+    row_indices, col_indices = linear_sum_assignment(cost)
+    matched_rows = []
+
+    for i, j in zip(row_indices, col_indices):
+        row_a = palette_a.iloc[i]
+        row_b = palette_b.iloc[j]
+        matched_rows.append({
+            "لون_الصورة_الأولى": row_a["اللون"],
+            "نسبة_اللون_في_الصورة_الأولى": float(row_a["النسبة_المئوية"]),
+            "لون_الصورة_الثانية": row_b["اللون"],
+            "نسبة_اللون_في_الصورة_الثانية": float(row_b["النسبة_المئوية"]),
+            "فرق_الألوان_CIEDE2000": float(cost[i, j]),
+            "فرق_النسب_المئوية": float(
+                abs(row_a["النسبة_المئوية"] - row_b["النسبة_المئوية"])
+            ),
+        })
+
+    matched = pd.DataFrame(matched_rows)
+    distances = matched["فرق_الألوان_CIEDE2000"].to_numpy(dtype=float)
+    summary = {
+        "الصورة_الأولى": tag_a,
+        "الصورة_الثانية": tag_b,
+        "عدد_الألوان_المتطابقة_حسابيًا": int(len(matched)),
+        "متوسط_فرق_الألوان_CIEDE2000": float(np.mean(distances)),
+        "وسيط_فرق_الألوان_CIEDE2000": float(np.median(distances)),
+        "أكبر_فرق_لوني": float(np.max(distances)),
+        "ملاحظة_منهجية": (
+            "المطابقة تربط كل لون بأقرب نظير ضمن المطابقة الهنغارية؛ "
+            "وهي مقارنة وصفية للباليت وليست إثباتًا للأصالة أو التطابق التاريخي."
+        ),
+        "مقارنة_صور_القطعة_نفسها_مفعلة": bool(COMPARE_AS_SAME_OBJECT),
+    }
+
+    output_dir = Path(output_dir)
+    matched.to_csv(
+        output_dir / f"مقارنة_{tag_a}_مع_{tag_b}.csv",
+        index=False,
+        encoding="utf-8-sig",
+    )
+    with open(
+        output_dir / f"ملخص_مقارنة_{tag_a}_مع_{tag_b}.json",
+        "w",
+        encoding="utf-8",
+    ) as file:
+        json.dump(json_safe(summary), file, ensure_ascii=False, indent=2, allow_nan=False)
+
+    return matched, summary
+
+
+# ============================================================
+# 23. المشغّل الرئيسي للمشروع وإدارة النتائج
+# ============================================================
+
+def main():
+    outdir = Path(OUTPUT_DIR)
+    outdir.mkdir(parents=True, exist_ok=True)
+
+    print(ar("بدء تحليل ألوان التراث الثقافي..."))
+    print(ar(f"عدد الصور المدخلة: {len(IMAGE_PATHS)}"))
+
+    results = {}
+    tags = []
+
+    for index, image_path in enumerate(IMAGE_PATHS, start=1):
+        tag = f"الصورة_{index}"
+        tags.append(tag)
+        print("\n" + "=" * 65)
+        print(ar(f"بدء تحليل {tag}"))
+        print("=" * 65)
+
+        results[tag] = analyze_one(
+            image_path,
+            tag,
+            outdir,
+        )
+
+        print(ar(f"اكتمل تحليل {tag}."))
+
+    comparisons = {}
+
+    if len(tags) >= 2:
+        print("\n" + "=" * 65)
+        print(ar("بدء مقارنة الباليت اللونية بين الصور..."))
+        print("=" * 65)
+
+        for tag_a, tag_b in combinations(tags, 2):
+            matched, summary = compare_palettes(
+                results[tag_a],
+                results[tag_b],
+                tag_a,
+                tag_b,
+                outdir,
+            )
+            comparisons[f"{tag_a}_مع_{tag_b}"] = {
+                "matched": matched,
+                "summary": summary,
+            }
+            print(ar(f"اكتملت مقارنة {tag_a} مع {tag_b}."))
+            display(matched)
+            display(pd.DataFrame([summary]))
+    else:
+        print(ar("أُدخلت صورة واحدة؛ تم تنفيذ التحليل الفردي دون مقارنة بين الصور."))
+
+    run_summary = {
+        "عدد_الصور": len(results),
+        "الصور_المحللة": tags,
+        "عدد_مقارنات_الباليت": len(comparisons),
+        "مجلد_النتائج": str(outdir),
+        "تنبيه": (
+            "لا تثبت صورة منفردة حدوث بهتان تاريخي، ولا يحدد التحليل الرقمي "
+            "نوع الصبغة الكيميائي أو أصالة القطعة."
+        ),
+    }
+
+    with open(outdir / "ملخص_تشغيل_المشروع.json", "w", encoding="utf-8") as file:
+        json.dump(json_safe(run_summary), file, ensure_ascii=False, indent=2, allow_nan=False)
+
+    print("\n" + "=" * 65)
+    print(ar("اكتمل التحليل."))
+    print(ar(f"تم حفظ النتائج والرسوم في: {outdir}"))
+    print(ar("تنبيه علمي: المؤشرات اللونية لا تثبت وحدها حدوث بهتان تاريخي أو تحدد نوع الصبغة الكيميائي."))
+    print("=" * 65)
+
+    return results, comparisons
+
+
+# ============================================================
+# 24. تشغيل المشروع
+# ============================================================
+
+RESULTS, COMPARISONS = main()
