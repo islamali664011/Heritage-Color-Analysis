@@ -267,9 +267,9 @@ def run_web_analysis(*args):
             )
 
     # المعرض والأرشيف يحتويان على صور PNG فقط.
-    image_files = sorted(output_dir.glob("*.png"))
+    image_files = sorted(output_dir.glob("*لوحة*.png"))
     if not image_files:
-        raise gr.Error("لم يتم إنشاء صور نتائج. راجع سجل التشغيل.")
+        raise gr.Error("لم يتم إنشاء لوحات النتائج. راجع سجل التشغيل.")
 
     zip_path = output_dir / "Heritage_Color_Visual_Results.zip"
     with zipfile.ZipFile(zip_path, "w", zipfile.ZIP_DEFLATED) as archive:
