@@ -2,6 +2,7 @@
 """استخراج الخصائص والباليت اللونية وقياسات التباين."""
 
 import numpy as np
+import warnings
 import pandas as pd
 
 from sklearn.cluster import MiniBatchKMeans
