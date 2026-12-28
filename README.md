@@ -1,20 +1,20 @@
 # Heritage Color Analysis
 
-A Python workflow for analyzing the color composition and spatial distribution of cultural heritage objects from photographs.
-
-**Current target:** Kaggle / Jupyter Notebook.  
-**Later deployment target:** Hugging Face Spaces using a Gradio browser-based polygon selector.
+A modular color-analysis workflow for cultural heritage photographs, with a Kaggle notebook edition and a browser-based Gradio web edition.
 
 ## Project structure
 
 ```text
 Heritage-Color-Analysis/
 ├── main.py
+├── web_app.py
+├── run_ngrok.py
 ├── config.py
 ├── requirements.txt
 ├── README.md
 └── heritage_color_analysis/
     ├── __init__.py
+    ├── config.py
     ├── arabic_utils.py
     ├── image_processing.py
     ├── color_analysis.py
@@ -26,75 +26,57 @@ Heritage-Color-Analysis/
 
 ## Features
 
-- One required image and up to two optional additional images.
-- Interactive polygon selection to define the artifact region and exclude the surrounding background.
-- One CLAHE and sharpening pass on a separate preview copy.
-- Palette extraction from the original color-managed image, not the enhanced preview.
-- Up to 20 color clusters using MiniBatchKMeans in CIELAB.
-- RGB, HSV-derived, CIELAB and chroma-related measurements.
-- Spatial analysis across six zones and a configurable 4×4 grid.
-- Pairwise CIEDE2000 difference, luminance contrast and hue-angle difference.
-- Color dominance and normalized Shannon entropy.
-- Palette, color-property, spatial, contrast, background and chroma visualizations.
-- CSV and JSON exports.
-- Pairwise palette matching between two or three input images using the Hungarian assignment algorithm.
+- One required image and up to two optional images.
+- Interactive polygon selection in the browser or in the Kaggle notebook.
+- CLAHE and sharpening are applied once to a separate preview copy.
+- The unenhanced, color-managed image is used for color extraction.
+- Up to 20 MiniBatchKMeans color clusters in CIELAB.
+- Color properties, spatial zones, 4×4 grid distribution, pairwise CIEDE2000, luminance contrast, hue-angle difference, color dominance and normalized Shannon entropy.
+- Visual reports, CSV tables and JSON reports.
+- Optional pairwise palette comparison for two or three images.
 
-## Run in Kaggle
+## Kaggle edition
 
-1. Clone the repository in a Kaggle notebook:
+1. Clone this repository in a Kaggle notebook.
+2. Install the dependencies:
+   `%pip install -r requirements.txt`
+3. Set IMAGE_PATH_1, IMAGE_PATH_2 and IMAGE_PATH_3 in config.py.
+4. Run `%run main.py`.
 
-   ```bash
-   !git clone https://github.com/islamali664011/Heritage-Color-Analysis.git
-   ```
+## Web edition
 
-2. Install dependencies:
+The web interface is `web_app.py`. It uses Gradio 6 and a browser-side click workflow to define polygon vertices. Upload one to three images, click around each artifact boundary, close each polygon, and run the analysis. The interface provides palette and spatial tables, visual reports, a run summary, and a ZIP archive of all outputs.
 
-   ```python
-   %pip install -r Heritage-Color-Analysis/requirements.txt
-   ```
+Run locally with:
 
-3. Edit `config.py` and set the image paths:
+```bash
+python web_app.py
+```
 
-   ```python
-   IMAGE_PATH_1 = "/kaggle/input/your-dataset/image1.jpg"
-   IMAGE_PATH_2 = None
-   IMAGE_PATH_3 = None
-   ```
+## Run through ngrok
 
-4. Run the project from the repository directory:
+Install requirements and configure these environment variables or Kaggle Secrets:
 
-   ```python
-   %cd /kaggle/working/Heritage-Color-Analysis
-   %run main.py
-   ```
+- `NGROK_AUTHTOKEN`: your ngrok authtoken.
+- `WEB_USERNAME`: username required to open the public page.
+- `WEB_PASSWORD`: password required to open the public page.
 
-The runner enables the `ipympl` widget backend before importing the plotting modules.
+In Kaggle, add them under **Add-ons → Secrets**. Then run:
 
-## Polygon controls
+```bash
+python run_ngrok.py
+```
 
-- Left click: add a polygon vertex.
-- Right click: remove the most recently added vertex.
-- Enter: finish the polygon.
-- At least three points are required.
-
-The resulting binary mask is used to exclude pixels outside the polygon from palette and spatial calculations.
-
-## Output
-
-The default output directory is:
-
-`/kaggle/working/تحليل_ألوان_التراث`
-
-It contains original and enhanced-preview images, polygon masks, quantized color maps, visualization PNGs, CSV data tables, and JSON reports.
+The launcher creates an authenticated Gradio page and an ngrok HTTP tunnel. Keep the notebook session running while using the public URL. Stop the cell to close the tunnel.
 
 ## Methodological notes
 
-- Enhancement affects only the preview copy. Color extraction uses the original image after orientation and ICC color handling.
-- The configured number of colors is a maximum of 20. Fewer clusters may be returned if the sampled region does not contain enough distinct color values.
-- Low chroma is a descriptive measurement, not proof of historical fading.
-- A photograph alone cannot establish pigment chemistry, artifact authenticity, or historical color change.
-- Palette comparison is descriptive and does not prove that the images depict the same object.
+- The enhanced preview is not used for palette extraction.
+- Twenty is the maximum requested cluster count; fewer may be returned if the selected region has insufficient distinct sampled colors.
+- Low chroma is descriptive and does not prove historical fading.
+- A photograph alone cannot identify pigment chemistry or establish authenticity.
+- Palette matching is descriptive and does not prove that two photographs depict the same object.
 
 ## License
 
-No license has been added. Add a license file before specifying reuse permissions.
+No license has been specified. Add a license file before granting reuse permissions.
