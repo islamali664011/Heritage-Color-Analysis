@@ -31,7 +31,7 @@ def main():
 
     conf.get_default().auth_token=token
 
-    from web_app import demo
+    from web_app import demo, THEME, CSS
 
     demo.queue(default_concurrency_limit=2)
     demo.launch(
@@ -41,6 +41,8 @@ def main():
         show_error=True,
         prevent_thread_lock=True,
         auth=(username,password),
+        theme=THEME,
+        css=CSS,
     )
 
     tunnel=ngrok.connect(addr=7860,proto="http")
