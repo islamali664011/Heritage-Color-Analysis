@@ -113,8 +113,10 @@ def select_polygon_mask(rgb):
 
     return foreground
 
-def read_image(path):
+def load_image_rgb(path):
+    """قراءة الصورة وتصحيح الاتجاه وملف اللون وتجهيز RGB دون تحديد القناع."""
     path = Path(path)
+
     if not path.is_file():
         raise FileNotFoundError(f"لم يتم العثور على الصورة: {path}")
 
@@ -130,10 +132,7 @@ def read_image(path):
                 src = ImageCms.ImageCmsProfile(BytesIO(icc))
                 dst = ImageCms.createProfile("sRGB")
                 rgb_pil = ImageCms.profileToProfile(
-                    rgb_pil,
-                    src,
-                    dst,
-                    outputMode="RGB",
+                    rgb_pil, src, dst, outputMode="RGB"
                 )
             except Exception:
                 warnings.warn(
@@ -143,8 +142,12 @@ def read_image(path):
         if alpha is not None:
             rgba_srgb = rgb_pil.convert("RGBA")
             rgba_srgb.putalpha(alpha)
-            bg = Image.new("RGBA", rgba_srgb.size, (255, 255, 255, 255))
-            rgb_pil = Image.alpha_composite(bg, rgba_srgb).convert("RGB")
+            background = Image.new(
+                "RGBA", rgba_srgb.size, (255, 255, 255, 255)
+            )
+            rgb_pil = Image.alpha_composite(
+                background, rgba_srgb
+            ).convert("RGB")
 
         if max(rgb_pil.size) > MAX_IMAGE_SIDE:
             rgb_pil.thumbnail(
@@ -154,28 +157,66 @@ def read_image(path):
 
         original_rgb = np.asarray(rgb_pil, dtype=np.uint8).copy()
 
-    h, w = original_rgb.shape[:2]
-
-    # نسخة محسّنة واحدة لأغراض المعاينة وتحديد حدود القطعة.
-    enhanced_rgb = enhance_image_one_level(original_rgb)
-
-    # استخراج الألوان لاحقًا سيكون من original_rgb وليس enhanced_rgb.
-    foreground = select_polygon_mask(enhanced_rgb)
-
     digest = hashlib.sha256()
     with path.open("rb") as image_file:
         for chunk in iter(lambda: image_file.read(1024 * 1024), b""):
             digest.update(chunk)
 
+    h, w = original_rgb.shape[:2]
     meta = {
         "اسم_الملف": path.name,
         "أبعاد_الصورة_الأصلية": [int(original_size[0]), int(original_size[1])],
         "أبعاد_الصورة_المحللة": [int(w), int(h)],
-        "طريقة_تحديد_القطعة": "مضلع تفاعلي يحدده المستخدم",
+        "بصمة_التحقق": digest.hexdigest(),
+    }
+    return original_rgb, meta
+
+
+def create_polygon_mask(shape, polygon_points):
+    """تحويل نقاط المضلع القادمة من واجهة الويب إلى قناع ثنائي."""
+    h, w = shape[:2]
+    points = np.asarray(polygon_points, dtype=np.float32)
+
+    if points.ndim != 2 or points.shape[1] != 2 or len(points) < 3:
+        raise ValueError("يجب تحديد ثلاث نقاط على الأقل حول القطعة.")
+
+    polygon = np.rint(points).astype(np.int32)
+    polygon[:, 0] = np.clip(polygon[:, 0], 0, w - 1)
+    polygon[:, 1] = np.clip(polygon[:, 1], 0, h - 1)
+
+    if cv2.contourArea(polygon) < 10:
+        raise ValueError("المضلع المحدد صغير جدًا أو غير صالح.")
+
+    mask = np.zeros((h, w), dtype=np.uint8)
+    cv2.fillPoly(mask, [polygon.reshape((-1, 1, 2))], 1)
+    foreground = mask.astype(bool)
+
+    if foreground.sum() < 100:
+        raise ValueError("منطقة القطعة المحددة صغيرة جدًا.")
+
+    return foreground
+
+
+def read_image(path, polygon_points=None):
+    """قراءة صورة وتحديد المنطقة إما من مضلع الويب أو من Kaggle تفاعليًا."""
+    original_rgb, meta = load_image_rgb(path)
+    h, w = original_rgb.shape[:2]
+
+    # تحسين نسخة المعاينة مرة واحدة؛ التحليل اللوني يستخدم الأصلية.
+    enhanced_rgb = enhance_image_one_level(original_rgb)
+
+    if polygon_points is None:
+        foreground = select_polygon_mask(enhanced_rgb)
+        selection_method = "مضلع تفاعلي عبر Matplotlib"
+    else:
+        foreground = create_polygon_mask((h, w), polygon_points)
+        selection_method = "مضلع تفاعلي عبر واجهة الويب"
+
+    meta.update({
+        "طريقة_تحديد_القطعة": selection_method,
         "طريقة_تحسين_الصورة": "CLAHE + Sharpening مرة واحدة؛ نسخة للمعاينة فقط",
         "مصدر_استخراج_الألوان": "الصورة الأصلية بعد تصحيح الاتجاه وملف اللون وتغيير الحجم",
         "نسبة_مساحة_القطعة": round(float(foreground.mean() * 100), 3),
-        "بصمة_التحقق": digest.hexdigest(),
-    }
+    })
 
     return original_rgb, enhanced_rgb, foreground, meta
