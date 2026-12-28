@@ -329,13 +329,13 @@ with gr.Blocks(title="Heritage Color Studio") as demo:
         )
         gallery_output = gr.Gallery(
             label="Visual color atlas",
-            columns=2,
+            columns=1,
             height="auto",
             object_fit="contain",
             show_label=False,
             preview=True,
         )
-        download_output = gr.File(label="Download visual results (PNG images)")
+        download_output = gr.File(label="تنزيل اختياري — اللوحات والصور فقط (ZIP)")
 
     run_button.click(
         run_web_analysis,
