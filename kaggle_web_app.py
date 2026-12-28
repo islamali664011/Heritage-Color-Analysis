@@ -97,6 +97,9 @@ from heritage_color_analysis.image_processing import (
     load_image_rgb, enhance_image_one_level, create_polygon_mask
 )
 from heritage_color_analysis.pipeline import analyze_prepared_image, compare_palettes
+from heritage_color_analysis.arabic_utils import configure_arabic_font
+
+configure_arabic_font()
 
 
 CSS = r"""
