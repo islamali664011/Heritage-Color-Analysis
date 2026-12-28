@@ -120,9 +120,11 @@ def finish_polygon(prepared, points):
 
 def undo_polygon_point(prepared, points):
     updated = list(points or [])[:-1]
-    if not updated:
-        raise gr.Error("لا توجد نقاط لحذفها.")
+    if prepared is None:
+        raise gr.Error("ارفع الصورة أولًا.")
     base = prepared["enhanced_rgb"]
+    if not updated:
+        return base.copy(), [], False, "تم حذف جميع نقاط التحديد."
     return draw_polygon_overlay(base,updated), updated, False, f"تم حذف آخر نقطة · المتبقي {len(updated)} نقطة."
 
 
