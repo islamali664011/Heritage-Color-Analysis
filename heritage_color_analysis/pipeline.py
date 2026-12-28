@@ -116,7 +116,6 @@ def analyze_prepared_image(original_rgb, enhanced_rgb, foreground, meta, tag, ou
         "grid": grid,
         "contrast": contrast,
         "dominance": dom,
-        "report": report,
     }
 
 def compare_palettes(result_a, result_b, tag_a, tag_b, output_dir):
