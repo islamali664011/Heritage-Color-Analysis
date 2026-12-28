@@ -195,11 +195,13 @@ def run_web_analysis(*args):
     return status,palette_table,spatial_table,comparison_table,gallery_items,report,str(zip_path)
 
 
-with gr.Blocks(
-    title="Heritage Color Studio",
-    theme=gr.themes.Glass(primary_hue="amber",secondary_hue="stone",neutral_hue="slate"),
-    css=CSS,
-) as demo:
+THEME = gr.themes.Glass(
+    primary_hue="amber",
+    secondary_hue="stone",
+    neutral_hue="slate",
+)
+
+with gr.Blocks(title="Heritage Color Studio") as demo:
     gr.HTML(HERO)
     gr.Markdown("<div class='section-title'>Image workspace</div><div class='subtle'>ارفع صورة واحدة على الأقل. الصورتان الثانية والثالثة اختياريتان. بعد رفع كل صورة، انقر على حدود القطعة لإضافة نقاط المضلع.</div>")
     slot_components=[]
@@ -266,5 +268,6 @@ with gr.Blocks(
 
 if __name__ == "__main__":
     demo.queue(default_concurrency_limit=2).launch(
-        server_name="127.0.0.1",server_port=7860,show_error=True,share=False
+        server_name="127.0.0.1",server_port=7860,show_error=True,share=False,
+        theme=THEME,css=CSS
     )
