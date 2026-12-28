@@ -69,69 +69,99 @@ def plot_main_palette(palette, title, out):
     save_figure(fig, out)
 
 def plot_color_properties(palette, title, out):
+    """لوحة مصورة لخصائص جميع الألوان؛ كل القيم مطبوعة داخل بطاقات لونية."""
+    import math
+
+    count = len(palette)
+    columns = 4
+    rows = math.ceil(count / columns)
+    fig, axes = plt.subplots(rows, columns, figsize=(18, rows * 3.25), squeeze=False)
+    fig.patch.set_facecolor("#F4F1EB")
+
     metrics = [
-        ("درجة الصبغة", "درجة_الصبغة", 360),
-        ("التشبع", "التشبع", 100),
-        ("السطوع", "السطوع", 100),
-        ("الإضاءة المدركة", "الإضاءة_المدركة", 100),
-        ("قوة اللون", "قوة_اللون_الإدراكية", 130),
+        ("الصبغة", "درجة_الصبغة", 360, "°"),
+        ("التشبع", "التشبع", 100, "%"),
+        ("السطوع", "السطوع", 100, "%"),
+        ("الإضاءة L*", "الإضاءة_المدركة", 100, ""),
+        ("قوة اللون", "قوة_اللون_الإدراكية", 130, ""),
     ]
 
-    fig, axes = plt.subplots(
-        len(palette),
-        1,
-        figsize=(13, max(4, len(palette) * 0.76)),
-        squeeze=False,
-    )
-
-    for i, (_, row) in enumerate(palette.iterrows()):
-        ax = axes[i, 0]
+    for index, ax in enumerate(axes.flat):
         ax.set_xlim(0, 1)
         ax.set_ylim(0, 1)
         ax.axis("off")
+        ax.set_facecolor("#F4F1EB")
+        if index >= count:
+            continue
 
+        row = palette.iloc[index]
+        color = row["اللون"]
         ax.add_patch(Rectangle(
-            (0, 0.13), 0.11, 0.74,
-            color=row["اللون"],
-            transform=ax.transAxes,
+            (0.015, 0.02), 0.97, 0.96,
+            transform=ax.transAxes, facecolor="white",
+            edgecolor="#DED8CE", linewidth=1.1,
         ))
+        ax.add_patch(Rectangle(
+            (0.045, 0.69), 0.19, 0.22,
+            transform=ax.transAxes, facecolor=color,
+        ))
+        text_color = "white" if rgb_luminance([
+            row["أحمر"], row["أخضر"], row["أزرق"]
+        ]) < 0.42 else "#182A34"
         ax.text(
-            0.125, 0.5, ar(f"اللون {i + 1}"),
-            transform=ax.transAxes,
-            va="center",
-            fontsize=9,
+            0.27, 0.84, ar(f'لون {index + 1:02d}'),
+            transform=ax.transAxes, ha="left", va="center",
+            fontsize=11, fontweight="bold", color="#203641",
+        )
+        ax.text(
+            0.27, 0.73, color,
+            transform=ax.transAxes, ha="left", va="center",
+            fontsize=10, family="monospace", color="#53636A",
+        )
+        ax.text(
+            0.045, 0.61,
+            ar(f'النسبة {row["النسبة_المئوية"]:.2f}%'),
+            transform=ax.transAxes, ha="left", va="center",
+            fontsize=10, fontweight="bold", color="#203641",
+        )
+        ax.text(
+            0.045, 0.53,
+            ar(
+                f'RGB  {int(round(row["أحمر"]))} · '
+                f'{int(round(row["أخضر"]))} · {int(round(row["أزرق"]))}'
+            ),
+            transform=ax.transAxes, ha="left", va="center",
+            fontsize=8.5, color="#596970",
         )
 
-        for j, (label, key, scale) in enumerate(metrics):
-            left = 0.25 + j * 0.148
-            val = float(row[key])
-            fraction = np.clip(val / scale, 0, 1)
-
+        for metric_index, (label, key, scale, suffix) in enumerate(metrics):
+            y = 0.43 - metric_index * 0.078
+            value = float(row[key])
+            fraction = float(np.clip(value / scale, 0, 1))
+            ax.text(
+                0.045, y + 0.019, ar(label),
+                transform=ax.transAxes, ha="left", va="center",
+                fontsize=8, color="#53636A",
+            )
             ax.add_patch(Rectangle(
-                (left, 0.34), 0.125, 0.28,
-                color="#E9E9E9",
-                transform=ax.transAxes,
+                (0.36, y), 0.43, 0.036,
+                transform=ax.transAxes, facecolor="#E9E6E0",
             ))
             ax.add_patch(Rectangle(
-                (left, 0.34), 0.125 * fraction, 0.28,
-                color=row["اللون"],
-                transform=ax.transAxes,
+                (0.36, y), 0.43 * fraction, 0.036,
+                transform=ax.transAxes, facecolor=color,
             ))
             ax.text(
-                left + 0.0625, 0.79, ar(label),
-                transform=ax.transAxes,
-                ha="center",
-                fontsize=8,
-            )
-            ax.text(
-                left + 0.0625, 0.12, f"{val:.1f}",
-                transform=ax.transAxes,
-                ha="center",
-                fontsize=8,
+                0.94, y + 0.018,
+                ar(f"{value:.1f}{suffix}"),
+                transform=ax.transAxes, ha="right", va="center",
+                fontsize=8, color="#203641", fontweight="bold",
             )
 
-    fig.suptitle(ar(title), fontsize=15)
+    fig.suptitle(ar(title), fontsize=18, fontweight="bold", color="#203641", y=0.995)
+    fig.subplots_adjust(top=0.96, hspace=0.12, wspace=0.08)
     save_figure(fig, out)
+
 
 def plot_zone_palettes(spatial, palette, title, out):
     zones = list(zone_masks((100, 100)).keys())
@@ -397,3 +427,78 @@ def plot_original_and_quantized(rgb, color_map, title, out):
 
     fig.suptitle(ar(title), fontsize=14)
     save_figure(fig, out)
+
+
+def plot_palette_comparison(matched, summary, tag_a, tag_b, out):
+    """مقارنة بصرية بين أزواج الألوان المتقاربة دون جدول نصي."""
+    import math
+
+    count = len(matched)
+    fig, ax = plt.subplots(figsize=(15, max(6, count * 0.48 + 2.5)))
+    fig.patch.set_facecolor("#F4F1EB")
+    ax.set_facecolor("#F4F1EB")
+    ax.set_xlim(0, 1)
+    ax.set_ylim(-0.7, count + 2.2)
+    ax.axis("off")
+
+    ax.text(
+        0.02, count + 1.75,
+        ar(f"مقارنة الباليت: {tag_a}  ↔  {tag_b}"),
+        fontsize=17, fontweight="bold", color="#203641",
+    )
+    avg = summary["متوسط_فرق_الألوان_CIEDE2000"]
+    med = summary["وسيط_فرق_الألوان_CIEDE2000"]
+    maxv = summary["أكبر_فرق_لوني"]
+    ax.text(
+        0.02, count + 1.25,
+        ar(f"متوسط فرق اللون ΔE00: {avg:.2f}"),
+        fontsize=10, color="#42565F",
+    )
+    ax.text(
+        0.36, count + 1.25,
+        ar(f"الوسيط: {med:.2f}"),
+        fontsize=10, color="#42565F",
+    )
+    ax.text(
+        0.58, count + 1.25,
+        ar(f"أكبر فرق: {maxv:.2f}"),
+        fontsize=10, color="#42565F",
+    )
+    ax.text(0.02, count + 0.78, ar("لون الصورة الأولى"), fontsize=9, color="#66757A")
+    ax.text(0.37, count + 0.78, ar("لون الصورة الثانية"), fontsize=9, color="#66757A")
+    ax.text(0.72, count + 0.78, ar("فرق اللون ΔE00"), fontsize=9, color="#66757A")
+
+    for i, (_, row) in enumerate(matched.iterrows()):
+        y = count - 1 - i
+        ax.add_patch(Rectangle((0.02, y + 0.12), 0.12, 0.55, color=row["لون_الصورة_الأولى"]))
+        ax.text(
+            0.155, y + 0.39,
+            ar(f'{row["لون_الصورة_الأولى"]} · {row["نسبة_اللون_في_الصورة_الأولى"]:.1f}%'),
+            va="center", fontsize=8.5, color="#203641",
+        )
+        ax.add_patch(Rectangle((0.37, y + 0.12), 0.12, 0.55, color=row["لون_الصورة_الثانية"]))
+        ax.text(
+            0.505, y + 0.39,
+            ar(f'{row["لون_الصورة_الثانية"]} · {row["نسبة_اللون_في_الصورة_الثانية"]:.1f}%'),
+            va="center", fontsize=8.5, color="#203641",
+        )
+
+        delta = float(row["فرق_الألوان_CIEDE2000"])
+        width = min(delta / 100.0, 1.0) * 0.15
+        ax.add_patch(Rectangle((0.72, y + 0.27), 0.15, 0.16, color="#E5E0D7"))
+        ax.add_patch(Rectangle((0.72, y + 0.27), width, 0.16, color="#A77B4D"))
+        ax.text(
+            0.91, y + 0.35, f"{delta:.2f}",
+            va="center", ha="right", fontsize=9,
+            color="#203641", fontweight="bold",
+        )
+
+    ax.text(
+        0.02, -0.35,
+        ar("المقارنة وصفية لدرجات اللون ونسب ظهوره، ولا تثبت تطابق القطعتين أو أصالتهما."),
+        fontsize=8.5, color="#66757A",
+    )
+    fig.subplots_adjust(left=0.03, right=0.98, top=0.96, bottom=0.05)
+    save_figure(fig, out)
+
+
