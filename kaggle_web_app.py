@@ -23,6 +23,7 @@ MAX_CONCURRENT_ANALYSES = 2
 
 import os
 import sys
+import time
 import subprocess
 import importlib.util
 from pathlib import Path
@@ -175,6 +176,8 @@ def draw_polygon_overlay(image, points, closed=False):
 def add_polygon_point(prepared, points, _closed, evt: gr.SelectData):
     if prepared is None:
         raise gr.Error("ارفع الصورة أولًا.")
+    if _closed:
+        raise gr.Error("المضلع مغلق بالفعل. اضغط إعادة التحديد إذا أردت تغييره.")
     preview = prepared["enhanced_rgb"]
     index = evt.index
     if not isinstance(index, (tuple, list)) or len(index) != 2 or any(v is None for v in index):
