@@ -10,19 +10,21 @@ from IPython.display import display
 
 from .arabic_utils import ar
 from .config import OUTPUT_DIR, get_image_paths
-from .pipeline import analyze_one, compare_palettes
+from .pipeline import analyze_one, compare_palettes, json_safe
 
 def main():
     outdir = Path(OUTPUT_DIR)
     outdir.mkdir(parents=True, exist_ok=True)
 
+    image_paths = get_image_paths()
+
     print(ar("بدء تحليل ألوان التراث الثقافي..."))
-    print(ar(f"عدد الصور المدخلة: {len(IMAGE_PATHS)}"))
+    print(ar(f"عدد الصور المدخلة: {len(image_paths)}"))
 
     results = {}
     tags = []
 
-    for index, image_path in enumerate(IMAGE_PATHS, start=1):
+    for index, image_path in enumerate(image_paths, start=1):
         tag = f"الصورة_{index}"
         tags.append(tag)
         print("\n" + "=" * 65)
