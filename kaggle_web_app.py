@@ -91,7 +91,6 @@ from itertools import combinations
 import cv2
 import gradio as gr
 import numpy as np
-import pandas as pd
 
 from heritage_color_analysis.image_processing import (
     load_image_rgb, enhance_image_one_level, create_polygon_mask
@@ -220,6 +219,7 @@ def reset_polygon(prepared):
 
 
 def run_web_analysis(*args):
+    """تشغيل التحليل وإرجاع صور النتائج فقط."""
     slots = []
     for i in range(3):
         filepath, prepared, points, closed = args[i*4:(i+1)*4]
@@ -229,64 +229,54 @@ def run_web_analysis(*args):
             if not closed or len(points or []) < 3:
                 raise gr.Error(f"الصورة {i+1}: أكمل تحديد المضلع وأغلقه.")
             slots.append((i+1, prepared, points))
+
     if not slots:
         raise gr.Error("يجب رفع صورة واحدة على الأقل.")
 
     output_dir = Path(tempfile.mkdtemp(prefix="heritage_color_studio_"))
-    results, palette_frames, spatial_frames, gallery_items = {}, [], [], []
+    results = {}
 
     for index, prepared, points in slots:
         tag = f"الصورة_{index}"
-        original, enhanced = prepared["original_rgb"], prepared["enhanced_rgb"]
+        original = prepared["original_rgb"]
+        enhanced = prepared["enhanced_rgb"]
         mask = create_polygon_mask(original.shape[:2], points)
+
         metadata = dict(prepared["metadata"])
         metadata.update({
             "طريقة_تحديد_القطعة": "مضلع تفاعلي عبر واجهة الويب",
             "طريقة_تحسين_الصورة": "CLAHE + Sharpening مرة واحدة؛ نسخة للمعاينة فقط",
-            "نسبة_مساحة_القطعة": round(float(mask.mean()*100),3),
+            "نسبة_مساحة_القطعة": round(float(mask.mean() * 100), 3),
             "عدد_نقاط_المضلع": len(points),
         })
-        result = analyze_prepared_image(
-            original_rgb=original, enhanced_rgb=enhanced,
-            foreground=mask, meta=metadata, tag=tag, output_dir=output_dir,
-        )
-        results[tag] = result
-        palette = result["palette"].copy()
-        palette.insert(0,"الصورة",tag)
-        palette_frames.append(palette)
-        spatial = result["spatial"].copy()
-        spatial.insert(0,"الصورة",tag)
-        spatial_frames.append(spatial)
-        gallery_items.extend(
-            (str(file),file.stem.replace("_"," "))
-            for file in sorted(output_dir.glob(f"{tag}_*.png"))
+
+        results[tag] = analyze_prepared_image(
+            original_rgb=original,
+            enhanced_rgb=enhanced,
+            foreground=mask,
+            meta=metadata,
+            tag=tag,
+            output_dir=output_dir,
         )
 
-    comparison_rows, comparisons = [], {}
     if len(results) >= 2:
-        for tag_a,tag_b in combinations(results.keys(),2):
-            matched,summary=compare_palettes(results[tag_a],results[tag_b],tag_a,tag_b,output_dir)
-            comparisons[f"{tag_a}_مع_{tag_b}"]=summary
-            comparison_rows.append(summary)
+        for tag_a, tag_b in combinations(results.keys(), 2):
+            compare_palettes(
+                results[tag_a], results[tag_b],
+                tag_a, tag_b, output_dir,
+            )
 
-    palette_table=pd.concat(palette_frames,ignore_index=True)
-    spatial_table=pd.concat(spatial_frames,ignore_index=True)
-    comparison_table=pd.DataFrame(comparison_rows)
-    report={
-        "عدد_الصور":len(results),
-        "الصور_المحللة":list(results.keys()),
-        "عدد_الألوان_لكل_صورة":{k:int(len(v["palette"])) for k,v in results.items()},
-        "عدد_مقارنات_الباليت":len(comparisons),
-        "مجلد_النتائج":str(output_dir),
-        "تنبيه_منهجي":"مؤشرات التشبع والتباين وصفية؛ لا تثبت وحدها حدوث بهتان تاريخي ولا تحدد التركيب الكيميائي للصبغات أو أصالة القطعة.",
-    }
-    zip_path=output_dir/"Heritage_Color_Studio_Results.zip"
-    with zipfile.ZipFile(zip_path,"w",zipfile.ZIP_DEFLATED) as archive:
-        for file in output_dir.rglob("*"):
-            if file.is_file() and file!=zip_path:
-                archive.write(file,file.relative_to(output_dir))
-    status=f"اكتمل التحليل: {len(results)} صورة، وتم إنتاج {len(gallery_items)} مخرجًا بصريًا."
-    return status,palette_table,spatial_table,comparison_table,gallery_items,report,str(zip_path)
+    # المعرض والأرشيف يحتويان على صور PNG فقط.
+    image_files = sorted(output_dir.glob("*.png"))
+    if not image_files:
+        raise gr.Error("لم يتم إنشاء صور نتائج. راجع سجل التشغيل.")
+
+    zip_path = output_dir / "Heritage_Color_Visual_Results.zip"
+    with zipfile.ZipFile(zip_path, "w", zipfile.ZIP_DEFLATED) as archive:
+        for file in image_files:
+            archive.write(file, file.name)
+
+    return [str(file) for file in image_files], str(zip_path)
 
 
 THEME = gr.themes.Glass(
@@ -333,31 +323,32 @@ with gr.Blocks(title="Heritage Color Studio") as demo:
         clear_button=gr.Button("Clear results",variant="secondary",scale=1)
 
     with gr.Column(elem_id="results-panel"):
-        gr.Markdown("<div class='section-title'>Analysis results</div><div class='subtle'>النتائج العلمية والمرئية لكل صورة، مع مقارنة الباليت عند إدخال أكثر من صورة.</div>")
-        status_output=gr.Markdown("ارفع الصور وحدد المضلع ثم ابدأ التحليل.")
-        with gr.Tabs():
-            with gr.Tab("Color palette"):
-                palette_output=gr.Dataframe(label="Extracted color palette",interactive=False,wrap=True)
-            with gr.Tab("Spatial distribution"):
-                spatial_output=gr.Dataframe(label="Spatial color distribution",interactive=False,wrap=True)
-            with gr.Tab("Palette comparison"):
-                comparison_output=gr.Dataframe(label="Pairwise palette comparison",interactive=False,wrap=True)
-            with gr.Tab("Visual reports"):
-                gallery_output=gr.Gallery(label="Visualizations",columns=3,height="auto",object_fit="contain")
-            with gr.Tab("Run summary"):
-                report_output=gr.JSON(label="Run summary")
-        download_output=gr.File(label="Download all results (ZIP)")
+        gr.Markdown(
+            "<div class='section-title'>Visual color atlas</div>"
+            "<div class='subtle'>جميع نتائج التحليل تظهر كلوحات وصور لونية؛ لا توجد جداول أو تقارير نصية.</div>"
+        )
+        gallery_output = gr.Gallery(
+            label="Visual color atlas",
+            columns=2,
+            height="auto",
+            object_fit="contain",
+            show_label=False,
+            preview=True,
+        )
+        download_output = gr.File(label="Download visual results (PNG images)")
 
     run_button.click(
-        run_web_analysis,inputs=slot_components,
-        outputs=[status_output,palette_output,spatial_output,comparison_output,gallery_output,report_output,download_output],
+        run_web_analysis,
+        inputs=slot_components,
+        outputs=[gallery_output, download_output],
         show_progress="full",
     )
     clear_button.click(
-        lambda:("تم مسح النتائج.",None,None,None,[],None,None),
-        outputs=[status_output,palette_output,spatial_output,comparison_output,gallery_output,report_output,download_output],
+        lambda: ([], None),
+        outputs=[gallery_output, download_output],
         show_progress="hidden",
     )
+
 
 
 # ============================================================
