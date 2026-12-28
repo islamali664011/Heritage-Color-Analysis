@@ -1,7 +1,6 @@
 # -*- coding: utf-8 -*-
 """تحليل صورة واحدة وإنتاج مخرجاتها ومقارنة الباليت بين الصور."""
 
-import json
 from pathlib import Path
 from itertools import combinations
 
@@ -25,24 +24,9 @@ from .visualizations import (
     plot_contrast,
     plot_background_contrast,
     plot_chroma_screen,
+    plot_palette_comparison,
 )
 from .config import LOW_CHROMA_LIMIT, COMPARE_AS_SAME_OBJECT
-
-def json_safe(value):
-    """تحويل قيم NumPy وNaN إلى قيم متوافقة مع JSON."""
-    if isinstance(value, dict):
-        return {str(k): json_safe(v) for k, v in value.items()}
-    if isinstance(value, (list, tuple)):
-        return [json_safe(v) for v in value]
-    if isinstance(value, (np.integer,)):
-        return int(value)
-    if isinstance(value, (np.floating, float)):
-        return float(value) if np.isfinite(value) else None
-    if isinstance(value, np.ndarray):
-        return json_safe(value.tolist())
-    if isinstance(value, (np.bool_, bool)):
-        return bool(value)
-    return value
 
 def analyze_prepared_image(original_rgb, enhanced_rgb, foreground, meta, tag, output_dir):
     output_dir = Path(output_dir)
@@ -118,53 +102,7 @@ def analyze_prepared_image(original_rgb, enhanced_rgb, foreground, meta, tag, ou
         output_dir / f"{tag}_مؤشرات_البهتان.png",
     )
 
-    # حفظ الجداول.
-    palette.to_csv(
-        output_dir / f"{tag}_بيانات_لوحة_الألوان.csv",
-        index=False,
-        encoding="utf-8-sig",
-    )
-    spatial.to_csv(
-        output_dir / f"{tag}_بيانات_التوزيع_المكاني.csv",
-        index=False,
-        encoding="utf-8-sig",
-    )
-    grid.to_csv(
-        output_dir / f"{tag}_بيانات_الشبكة_المكانية.csv",
-        index=False,
-        encoding="utf-8-sig",
-    )
-    contrast.to_csv(
-        output_dir / f"{tag}_بيانات_التباين.csv",
-        index=False,
-        encoding="utf-8-sig",
-    )
-
-    report = {
-        "البيانات_الوصفية": meta,
-        "عدد_الألوان_المستخرجة": int(len(palette)),
-        "لوحة_الألوان": palette.to_dict("records"),
-        "التوزيع_المكاني": spatial.to_dict("records"),
-        "الشبكة_المكانية": grid.to_dict("records"),
-        "التباين_اللوني": contrast.to_dict("records"),
-        "السيطرة_والتنوع": dom,
-        "فحص_التشبع": {
-            "نسبة_البكسلات_منخفضة_التشبع": float(
-                np.mean(
-                    np.hypot(lab[..., 1], lab[..., 2])[foreground]
-                    < LOW_CHROMA_LIMIT
-                ) * 100
-            ),
-            "حد_التشبع": LOW_CHROMA_LIMIT,
-            "تنبيه": (
-                "هذه مؤشرات لونية وصفية؛ الصورة الواحدة لا تثبت حدوث بهتان تاريخي "
-                "ولا تحدد نوع الصبغة الكيميائي."
-            ),
-        },
-    }
-
-    with open(output_dir / f"{tag}_تقرير_التحليل.json", "w", encoding="utf-8") as file:
-        json.dump(json_safe(report), file, ensure_ascii=False, indent=2, allow_nan=False)
+    # جميع المخرجات المحفوظة صور مرئية فقط؛ لا تُنشأ جداول CSV أو تقارير JSON.
 
     return {
         "rgb": original_rgb,
@@ -235,17 +173,13 @@ def compare_palettes(result_a, result_b, tag_a, tag_b, output_dir):
     }
 
     output_dir = Path(output_dir)
-    matched.to_csv(
-        output_dir / f"مقارنة_{tag_a}_مع_{tag_b}.csv",
-        index=False,
-        encoding="utf-8-sig",
+    plot_palette_comparison(
+        matched,
+        summary,
+        tag_a,
+        tag_b,
+        output_dir / f"مقارنة_{tag_a}_مع_{tag_b}_لوحة_مرئية.png",
     )
-    with open(
-        output_dir / f"ملخص_مقارنة_{tag_a}_مع_{tag_b}.json",
-        "w",
-        encoding="utf-8",
-    ) as file:
-        json.dump(json_safe(summary), file, ensure_ascii=False, indent=2, allow_nan=False)
 
     return matched, summary
 
