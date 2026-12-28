@@ -1,82 +1,67 @@
 # Heritage Color Analysis
 
-A modular color-analysis workflow for cultural heritage photographs, with a Kaggle notebook edition and a browser-based Gradio web edition.
+A modular workflow for analyzing the color composition and spatial distribution of cultural heritage photographs.
 
 ## Project structure
 
-```text
-Heritage-Color-Analysis/
-├── main.py
-├── web_app.py
-├── run_ngrok.py
-├── config.py
-├── requirements.txt
-├── README.md
-└── heritage_color_analysis/
-    ├── __init__.py
-    ├── config.py
-    ├── arabic_utils.py
-    ├── image_processing.py
-    ├── color_analysis.py
-    ├── spatial_analysis.py
-    ├── visualizations.py
-    ├── pipeline.py
-    └── main_runner.py
-```
+- `main.py`: Kaggle/Jupyter notebook edition.
+- `kaggle_web_app.py`: **single-file Gradio 6 web interface and ngrok launcher**.
+- `config.py`: image and analysis settings for the notebook edition.
+- `requirements.txt`: dependencies.
+- `heritage_color_analysis/`: modular color-analysis engine used by both editions.
 
-## Features
+## Web edition — Kaggle + ngrok
+
+The web edition is consolidated into one file: `kaggle_web_app.py`. There is no separate `web_app.py` or `run_ngrok.py`.
+
+1. Clone the project and enter the folder:
+
+   ```python
+   !git clone https://github.com/islamali664011/Heritage-Color-Analysis.git
+   %cd /kaggle/working/Heritage-Color-Analysis
+   ```
+
+2. Install the dependencies:
+
+   ```python
+   %pip install -r requirements.txt
+   ```
+
+3. Open `kaggle_web_app.py` and edit these three values at the top:
+
+   ```python
+   NGROK_AUTHTOKEN = "YOUR_NGROK_AUTHTOKEN"
+   WEB_USERNAME = "choose-your-username"
+   WEB_PASSWORD = "choose-a-strong-password"
+   ```
+
+   The username and password are chosen by the project owner. The ngrok token is obtained from the user's ngrok account. **Never commit a real ngrok token to this public repository.**
+
+4. Start the complete web app and tunnel with one command:
+
+   ```python
+   %run kaggle_web_app.py
+   ```
+
+The script starts Gradio on port 7860, opens the ngrok tunnel, and prints the public URL. Keep the Kaggle cell running while using the site.
+
+## Web interface features
 
 - One required image and up to two optional images.
-- Interactive polygon selection in the browser or in the Kaggle notebook.
-- CLAHE and sharpening are applied once to a separate preview copy.
-- The unenhanced, color-managed image is used for color extraction.
-- Up to 20 MiniBatchKMeans color clusters in CIELAB.
-- Color properties, spatial zones, 4×4 grid distribution, pairwise CIEDE2000, luminance contrast, hue-angle difference, color dominance and normalized Shannon entropy.
-- Visual reports, CSV tables and JSON reports.
-- Optional pairwise palette comparison for two or three images.
+- Browser-based polygon selection for each image.
+- Add points, undo the last point, reset, and close the polygon.
+- One-pass enhanced preview while keeping original pixels for palette extraction.
+- Palette extraction, spatial analysis, contrast metrics, visualizations, CSV/JSON exports, and ZIP download.
+- Password-protected Gradio page.
 
-## Kaggle edition
+## Kaggle notebook edition
 
-1. Clone this repository in a Kaggle notebook.
-2. Install the dependencies:
-   `%pip install -r requirements.txt`
-3. Set IMAGE_PATH_1, IMAGE_PATH_2 and IMAGE_PATH_3 in config.py.
-4. Run `%run main.py`.
-
-## Web edition
-
-The web interface is `web_app.py`. It uses Gradio 6 and a browser-side click workflow to define polygon vertices. Upload one to three images, click around each artifact boundary, close each polygon, and run the analysis. The interface provides palette and spatial tables, visual reports, a run summary, and a ZIP archive of all outputs.
-
-Run locally with:
-
-```bash
-python web_app.py
-```
-
-## Run through ngrok
-
-Install requirements and configure these environment variables or Kaggle Secrets:
-
-- `NGROK_AUTHTOKEN`: your ngrok authtoken.
-- `WEB_USERNAME`: username required to open the public page.
-- `WEB_PASSWORD`: password required to open the public page.
-
-In Kaggle, add them under **Add-ons → Secrets**. Then run:
-
-```bash
-python run_ngrok.py
-```
-
-The launcher creates an authenticated Gradio page and an ngrok HTTP tunnel. Keep the notebook session running while using the public URL. Stop the cell to close the tunnel.
+The original modular notebook workflow remains available through `main.py` and the image paths in `config.py`.
 
 ## Methodological notes
 
-- The enhanced preview is not used for palette extraction.
-- Twenty is the maximum requested cluster count; fewer may be returned if the selected region has insufficient distinct sampled colors.
-- Low chroma is descriptive and does not prove historical fading.
-- A photograph alone cannot identify pigment chemistry or establish authenticity.
-- Palette matching is descriptive and does not prove that two photographs depict the same object.
+Twenty colors is the requested maximum. The algorithm may return fewer clusters if the selected region contains insufficient distinct sampled colors. Low chroma is descriptive, not proof of historical fading. A photograph alone cannot identify pigment chemistry or prove artifact authenticity.
 
 ## License
 
-No license has been specified. Add a license file before granting reuse permissions.
+No license has been specified yet.
