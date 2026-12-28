@@ -44,11 +44,9 @@ def json_safe(value):
         return bool(value)
     return value
 
-def analyze_one(path, tag, output_dir):
+def analyze_prepared_image(original_rgb, enhanced_rgb, foreground, meta, tag, output_dir):
     output_dir = Path(output_dir)
     output_dir.mkdir(parents=True, exist_ok=True)
-
-    original_rgb, enhanced_rgb, foreground, meta = read_image(path)
 
     # استخراج الألوان من الأصلية، لا من النسخة المحسّنة.
     palette, labels, centers_rgb, lab = extract_palette(original_rgb, foreground)
@@ -250,3 +248,19 @@ def compare_palettes(result_a, result_b, tag_a, tag_b, output_dir):
         json.dump(json_safe(summary), file, ensure_ascii=False, indent=2, allow_nan=False)
 
     return matched, summary
+
+
+def analyze_one(path, tag, output_dir, polygon_points=None):
+    """تحليل ملف صورة؛ يستخدم اختيار Matplotlib في Kaggle أو نقاط الويب عند تمريرها."""
+    original_rgb, enhanced_rgb, foreground, meta = read_image(
+        path,
+        polygon_points=polygon_points,
+    )
+    return analyze_prepared_image(
+        original_rgb,
+        enhanced_rgb,
+        foreground,
+        meta,
+        tag,
+        output_dir,
+    )
