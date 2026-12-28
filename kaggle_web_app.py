@@ -10,7 +10,7 @@ from __future__ import annotations
 # ============================================================
 
 NGROK_AUTHTOKEN = "PASTE_YOUR_NGROK_AUTHTOKEN_HERE"
-WEB_USERNAME = "islam"
+WEB_USERNAME = "CHANGE_THIS_USERNAME"
 WEB_PASSWORD = "CHANGE_THIS_PASSWORD"
 
 SERVER_HOST = "0.0.0.0"
@@ -73,8 +73,8 @@ if _missing:
 
 if not NGROK_AUTHTOKEN or NGROK_AUTHTOKEN == "PASTE_YOUR_NGROK_AUTHTOKEN_HERE":
     raise ValueError("ضع NGROK_AUTHTOKEN الحقيقي أعلى الملف.")
-if not WEB_USERNAME:
-    raise ValueError("حدد اسم المستخدم في WEB_USERNAME.")
+if not WEB_USERNAME or WEB_USERNAME == "CHANGE_THIS_USERNAME":
+    raise ValueError("حدد اسم المستخدم الذي تختاره في WEB_USERNAME.")
 if not WEB_PASSWORD or WEB_PASSWORD == "CHANGE_THIS_PASSWORD":
     raise ValueError("حدد كلمة مرور خاصة بك في WEB_PASSWORD.")
 if len(WEB_PASSWORD) < 10:
