@@ -6,7 +6,6 @@ from itertools import combinations
 
 import numpy as np
 import pandas as pd
-from PIL import Image
 from scipy.optimize import linear_sum_assignment
 from skimage.color import deltaE_ciede2000
 
@@ -16,14 +15,9 @@ from .color_analysis import (
 )
 from .spatial_analysis import get_spatial_data
 from .visualizations import (
-    plot_original_and_quantized,
-    plot_main_palette,
-    plot_color_properties,
-    plot_zone_palettes,
-    plot_spatial_grid,
-    plot_contrast,
-    plot_background_contrast,
-    plot_chroma_screen,
+    plot_palette_identity_board,
+    plot_spatial_distribution_board,
+    plot_color_relationship_board,
     plot_palette_comparison,
 )
 from .config import LOW_CHROMA_LIMIT, COMPARE_AS_SAME_OBJECT
@@ -44,62 +38,18 @@ def analyze_prepared_image(original_rgb, enhanced_rgb, foreground, meta, tag, ou
     for i, color in enumerate(centers_rgb):
         color_map[labels == i] = np.clip(color, 0, 255).astype(np.uint8)
 
-    # حفظ الصور الأساسية.
-    Image.fromarray(original_rgb).save(output_dir / f"{tag}_الصورة_الأصلية.png")
-    Image.fromarray(enhanced_rgb).save(output_dir / f"{tag}_الصورة_المحسنة_مرة_واحدة.png")
-    Image.fromarray(color_map).save(output_dir / f"{tag}_خريطة_تصنيف_الألوان.png")
-    Image.fromarray((foreground * 255).astype(np.uint8)).save(
-        output_dir / f"{tag}_قناع_القطعة.png"
+    # النتيجة النهائية ثلاث لوحات متكاملة فقط، لا صور خام أو رسوم منفصلة.
+    plot_palette_identity_board(
+        original_rgb, color_map, foreground, palette, dom,
+        tag, output_dir / f"{tag}_لوحة_التكوين_اللوني.png",
     )
-
-    # الرسوم المعتمدة.
-    plot_original_and_quantized(
-        original_rgb,
-        color_map,
-        f"الصورة الأصلية وتجميع ألوانها — {tag}",
-        output_dir / f"{tag}_الأصل_وتجميع_الألوان.png",
+    plot_spatial_distribution_board(
+        original_rgb, foreground, lab, spatial, grid,
+        tag, output_dir / f"{tag}_لوحة_التوزيع_المكاني.png",
     )
-    plot_main_palette(
-        palette,
-        f"لوحة الألوان الرئيسية — {tag}",
-        output_dir / f"{tag}_لوحة_الألوان.png",
-    )
-    plot_color_properties(
-        palette,
-        f"خصائص كل لون — {tag}",
-        output_dir / f"{tag}_خصائص_الألوان.png",
-    )
-    plot_zone_palettes(
-        spatial,
-        palette,
-        f"توزيع الألوان حسب مناطق القطعة — {tag}",
-        output_dir / f"{tag}_توزيع_المناطق.png",
-    )
-    plot_spatial_grid(
-        grid,
-        f"الخريطة المكانية للألوان — {tag}",
-        output_dir / f"{tag}_الخريطة_المكانية.png",
-    )
-    plot_contrast(
-        palette,
-        contrast,
-        dom,
-        f"التباين والسيطرة اللونية — {tag}",
-        output_dir / f"{tag}_التباين_والسيطرة.png",
-    )
-    plot_background_contrast(
-        original_rgb,
-        foreground,
-        lab,
-        f"القطعة والخلفية — {tag}",
-        output_dir / f"{tag}_القطعة_والخلفية.png",
-    )
-    plot_chroma_screen(
-        original_rgb,
-        foreground,
-        lab,
-        f"فحص التشبع والبهتان — {tag}",
-        output_dir / f"{tag}_مؤشرات_البهتان.png",
+    plot_color_relationship_board(
+        palette, contrast, tag,
+        output_dir / f"{tag}_لوحة_خصائص_الألوان_والتباين.png",
     )
 
     # جميع المخرجات المحفوظة صور مرئية فقط؛ لا تُنشأ جداول CSV أو تقارير JSON.
