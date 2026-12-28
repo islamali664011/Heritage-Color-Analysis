@@ -1,0 +1,12 @@
+numpy
+pandas
+opencv-python-headless
+scikit-learn
+scikit-image
+scipy
+matplotlib
+Pillow
+arabic-reshaper
+python-bidi
+ipympl
+ipython
